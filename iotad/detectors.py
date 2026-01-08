@@ -47,3 +47,35 @@ class ResidualDetector:
 
     def flag(self, timestamps, values) -> np.ndarray:
         return self.score(timestamps, values) > self.threshold
+
+
+class IsolationForestDetector:
+    """Isolation Forest over window features of the residual and the raw signal.
+
+    The forest is fitted per series. `contamination` sets the share of readings
+    flagged; the score is the negated sklearn score_samples (higher = stranger).
+    """
+
+    name = "iforest"
+
+    def __init__(self, contamination: float = 0.06, method: str = "forecast",
+                 n_estimators: int = 200, random_state: int = 0):
+        self.contamination = contamination
+        self.method = method
+        self.n_estimators = n_estimators
+        self.random_state = random_state
+
+    def score(self, timestamps, values) -> np.ndarray:
+        from sklearn.ensemble import IsolationForest
+
+        from .features import build_features
+
+        X = build_features(values, residuals(timestamps, values, self.method)).to_numpy()
+        self.model_ = IsolationForest(n_estimators=self.n_estimators,
+                                      contamination=self.contamination,
+                                      random_state=self.random_state).fit(X)
+        return -self.model_.score_samples(X)
+
+    def flag(self, timestamps, values) -> np.ndarray:
+        scores = self.score(timestamps, values)
+        return scores > np.quantile(scores, 1 - self.contamination)
