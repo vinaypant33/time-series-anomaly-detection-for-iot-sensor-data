@@ -1,0 +1,14 @@
+[project]
+name = "iotad"
+version = "0.1.0"
+description = "Anomaly detection for IoT sensor time series: seasonal residuals and Isolation Forest"
+requires-python = ">=3.9"
+dependencies = ["numpy", "pandas", "scikit-learn"]
+
+[project.optional-dependencies]
+dashboard = ["flask", "matplotlib"]
+dev = ["pytest>=7"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
