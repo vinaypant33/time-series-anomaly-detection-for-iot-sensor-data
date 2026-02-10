@@ -4,6 +4,7 @@ All detectors share one interface:
 
     det.score(timestamps, values) -> np.ndarray of scores
     det.flag(timestamps, values)  -> np.ndarray of bools
+    det.threshold_scores(scores)  -> flags from already computed scores
 """
 from __future__ import annotations
 
@@ -45,8 +46,11 @@ class ResidualDetector:
     def score(self, timestamps, values) -> np.ndarray:
         return np.abs(robust_z(residuals(timestamps, values, self.method, self.period)))
 
+    def threshold_scores(self, scores: np.ndarray) -> np.ndarray:
+        return scores > self.threshold
+
     def flag(self, timestamps, values) -> np.ndarray:
-        return self.score(timestamps, values) > self.threshold
+        return self.threshold_scores(self.score(timestamps, values))
 
 
 class IsolationForestDetector:
@@ -76,6 +80,8 @@ class IsolationForestDetector:
                                       random_state=self.random_state).fit(X)
         return -self.model_.score_samples(X)
 
-    def flag(self, timestamps, values) -> np.ndarray:
-        scores = self.score(timestamps, values)
+    def threshold_scores(self, scores: np.ndarray) -> np.ndarray:
         return scores > np.quantile(scores, 1 - self.contamination)
+
+    def flag(self, timestamps, values) -> np.ndarray:
+        return self.threshold_scores(self.score(timestamps, values))
