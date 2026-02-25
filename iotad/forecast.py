@@ -12,6 +12,11 @@ structure it uses:
 
 The prediction interval is yhat +/- z * residual sd, like Prophet's
 uncertainty band but without the trend simulation.
+
+Sensor history usually contains the very anomalies we want to find, and a
+least-squares fit bends towards them. With `robust_passes` > 0 the model is
+refitted after dropping readings whose residual is more than `trim_z` robust
+standard deviations out, and the residual sd is estimated from the MAD.
 """
 from __future__ import annotations
 
@@ -30,12 +35,14 @@ def fourier_terms(t_days: np.ndarray, period_days: float, order: int) -> np.ndar
 class FourierForecaster:
     def __init__(self, daily_order: int = 4, weekly_order: int = 3,
                  n_changepoints: int = 8, changepoint_penalty: float = 10.0,
-                 interval_z: float = 3.0):
+                 interval_z: float = 3.0, robust_passes: int = 1, trim_z: float = 3.0):
         self.daily_order = daily_order
         self.weekly_order = weekly_order
         self.n_changepoints = n_changepoints
         self.changepoint_penalty = changepoint_penalty
         self.interval_z = interval_z
+        self.robust_passes = robust_passes
+        self.trim_z = trim_z
 
     # -- design matrix -------------------------------------------------------
     def _t(self, timestamps) -> np.ndarray:
@@ -61,10 +68,16 @@ class FourierForecaster:
         X = self._design(t)
         penalty = np.zeros(X.shape[1])
         penalty[2:2 + self.n_changepoints] = self.changepoint_penalty
-        A = X.T @ X + np.diag(penalty)
-        self.coef_ = np.linalg.solve(A, X.T @ y)
-        resid = y - X @ self.coef_
-        self.resid_sd_ = float(np.std(resid))
+        keep = np.ones(len(y), dtype=bool)
+        for _ in range(1 + self.robust_passes):
+            Xk = X[keep]
+            self.coef_ = np.linalg.solve(Xk.T @ Xk + np.diag(penalty), Xk.T @ y[keep])
+            resid = y - X @ self.coef_
+            centre = np.median(resid[keep])
+            sd = 1.4826 * np.median(np.abs(resid[keep] - centre))
+            keep = np.abs(resid - centre) <= self.trim_z * sd
+        self.resid_sd_ = float(sd) if self.robust_passes else float(np.std(resid))
+        self.n_trimmed_ = int((~keep).sum())
         return self
 
     def predict(self, timestamps) -> pd.DataFrame:
