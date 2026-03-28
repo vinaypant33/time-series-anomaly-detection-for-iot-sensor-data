@@ -85,3 +85,31 @@ class IsolationForestDetector:
 
     def flag(self, timestamps, values) -> np.ndarray:
         return self.threshold_scores(self.score(timestamps, values))
+
+
+class EnsembleDetector:
+    """Union of a strict residual detector and an Isolation Forest.
+
+    The residual test is precise on sharp deviations; the forest catches slow
+    drift and frozen sensors that a point-wise z-score misses. Each score is
+    divided by its own cut-off, so the combined score is > 1 exactly when
+    either detector fires.
+    """
+
+    name = "ensemble"
+
+    def __init__(self, threshold: float = 4.0, contamination: float = 0.05):
+        self.residual = ResidualDetector(method="forecast", threshold=threshold)
+        self.iforest = IsolationForestDetector(contamination=contamination)
+
+    def score(self, timestamps, values) -> np.ndarray:
+        rz = self.residual.score(timestamps, values) / self.residual.threshold
+        fs = self.iforest.score(timestamps, values)
+        cut = np.quantile(fs, 1 - self.iforest.contamination)
+        return np.maximum(rz, fs / cut)
+
+    def threshold_scores(self, scores: np.ndarray) -> np.ndarray:
+        return scores > 1.0
+
+    def flag(self, timestamps, values) -> np.ndarray:
+        return self.threshold_scores(self.score(timestamps, values))

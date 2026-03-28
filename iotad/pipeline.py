@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .detectors import IsolationForestDetector, ResidualDetector
+from .detectors import EnsembleDetector, IsolationForestDetector, ResidualDetector
 from .simulate import iter_series
 
 DETECTORS = {
     "residual": lambda: ResidualDetector(method="forecast"),
     "decompose": lambda: ResidualDetector(method="decompose"),
     "iforest": lambda: IsolationForestDetector(),
+    "ensemble": lambda: EnsembleDetector(),
 }
 
 

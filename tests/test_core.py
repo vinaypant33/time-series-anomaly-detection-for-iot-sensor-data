@@ -92,3 +92,15 @@ def test_point_and_event_metrics():
     assert events(y_true) == [(1, 3), (5, 6)]
     em = event_metrics(y_true, y_pred)
     assert em["detected"] == 1 and em["false_alarm_runs"] == 1 and em["mean_delay"] == 1
+
+
+def test_ensemble_fires_when_either_detector_fires():
+    from iotad.detectors import EnsembleDetector
+
+    ts, y = _clean_series()
+    y[300] += 4.0          # spike: residual detector
+    y[900:960] = y[899]    # frozen sensor: isolation forest
+    det = EnsembleDetector()
+    flags = det.flag(ts, y)
+    assert flags[300]
+    assert flags[900:960].any()

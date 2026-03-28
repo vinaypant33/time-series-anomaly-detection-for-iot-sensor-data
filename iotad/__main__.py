@@ -30,7 +30,7 @@ def main(argv=None) -> int:
 
     d = sub.add_parser("detect", help="score and flag every series")
     d.add_argument("--data", default="out/sensors.csv")
-    d.add_argument("--detector", choices=sorted(DETECTORS), default="iforest")
+    d.add_argument("--detector", choices=sorted(DETECTORS), default="ensemble")
     d.add_argument("--out", default="out/flagged.csv")
 
     e = sub.add_parser("evaluate", help="compare flags with the labels")
