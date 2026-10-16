@@ -1,4 +1,4 @@
-"""Command line: python -m iotad {simulate,detect,evaluate} ..."""
+"""Command line: python -m iotad {simulate,detect,evaluate,serve} ..."""
 from __future__ import annotations
 
 import argparse
@@ -36,6 +36,10 @@ def main(argv=None) -> int:
     e = sub.add_parser("evaluate", help="compare flags with the labels")
     e.add_argument("--flagged", default="out/flagged.csv")
 
+    v = sub.add_parser("serve", help="run the Flask dashboard over a flagged CSV")
+    v.add_argument("--flagged", default="out/flagged.csv")
+    v.add_argument("--port", type=int, default=5000)
+
     args = p.parse_args(argv)
     from pathlib import Path
 
@@ -53,6 +57,12 @@ def main(argv=None) -> int:
         df = _read(args.flagged)
         df["flag"] = df["flag"].astype(str).str.lower() == "true"
         print(json.dumps(evaluate(df), indent=2))
+    elif args.command == "serve":
+        from .dashboard import create_app
+
+        df = _read(args.flagged)
+        df["flag"] = df["flag"].astype(str).str.lower() == "true"
+        create_app(df).run(port=args.port)
     return 0
 
 
