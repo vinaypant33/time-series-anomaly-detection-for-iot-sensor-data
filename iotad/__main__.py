@@ -1,4 +1,4 @@
-"""Command line: python -m iotad {simulate,detect,evaluate,serve} ..."""
+"""Command line: python -m iotad {simulate,detect,evaluate,benchmark,serve} ..."""
 from __future__ import annotations
 
 import argparse
@@ -36,6 +36,10 @@ def main(argv=None) -> int:
     e = sub.add_parser("evaluate", help="compare flags with the labels")
     e.add_argument("--flagged", default="out/flagged.csv")
 
+    b = sub.add_parser("benchmark", help="compare all detectors over several seeds")
+    b.add_argument("--seeds", type=int, default=5)
+    b.add_argument("--write", action="store_true", help="write docs/results.md")
+
     v = sub.add_parser("serve", help="run the Flask dashboard over a flagged CSV")
     v.add_argument("--flagged", default="out/flagged.csv")
     v.add_argument("--port", type=int, default=5000)
@@ -57,6 +61,16 @@ def main(argv=None) -> int:
         df = _read(args.flagged)
         df["flag"] = df["flag"].astype(str).str.lower() == "true"
         print(json.dumps(evaluate(df), indent=2))
+    elif args.command == "benchmark":
+        from .benchmark import benchmark, to_markdown
+
+        md = to_markdown(benchmark(seeds=range(1, args.seeds + 1)))
+        if args.write:
+            out = Path(__file__).resolve().parent.parent / "docs" / "results.md"
+            out.parent.mkdir(exist_ok=True)
+            out.write_text(md, encoding="utf-8")
+            print(f"wrote {out}")
+        print(md)
     elif args.command == "serve":
         from .dashboard import create_app
 
