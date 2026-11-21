@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install numpy pandas scikit-learn flask matplotlib pytest
+      - run: python -m pytest -q
+      - name: Simulate, detect and evaluate end to end
+        run: |
+          python -m iotad simulate --days 14
+          python -m iotad detect
+          python -m iotad evaluate
